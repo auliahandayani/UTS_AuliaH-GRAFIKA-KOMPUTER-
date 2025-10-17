@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UTS Grafika Komputer – Visual Garis, Lingkaran, Ellipse</title>
+  <style>
+    :root{
+      --bg:#0b1020; --panel:#11182e; --accent:#5cc8ff; --accent2:#8b5cf6; --text:#e5e7eb;
+    }
+    *{box-sizing:border-box;font-family:Inter,Segoe UI,Roboto,Arial,sans-serif}
+    body{margin:0;background:linear-gradient(180deg,#0b1020,#0b1020 60%,#0e1430);
+         color:var(--text);min-height:100vh;display:flex;flex-direction:column;}
+    header{padding:16px 20px;border-bottom:1px solid #1e2a4a;display:flex;align-items:center;gap:12px}
+    header h1{font-size:18px;margin:0;font-weight:700}
+    main{display:grid;grid-template-columns:340px 1fr;gap:16px;padding:16px;flex:1}
+    .panel{background:var(--panel);border:1px solid #1e2a4a;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+    .left{padding:16px}
+    .left h2{font-size:14px;margin:0 0 10px;color:#cbd5e1;text-transform:uppercase;letter-spacing:.08em}
+    label{display:block;font-size:13px;margin:8px 0 4px;color:#cbd5e1}
+    input, select{width:100%;padding:10px 12px;border-radius:10px;border:1px solid #243252;background:#0e1530;color:var(--text)}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+    button{padding:10px 12px;border-radius:10px;border:1px solid #243252;background:#0e1530;color:var(--text);cursor:pointer}
+    button.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;color:#0a0a0a;font-weight:700}
+    button.danger{background:#3a1020;border:1px solid #6b122f}
+    .canvasWrap{position:relative;overflow:hidden;border-radius:14px}
+    #gridToggle{margin-top:8px}
+    footer{padding:10px 16px;border-top:1px solid #1e2a4a;color:#9aa7bd;font-size:12px}
+    .hint{font-size:12px;color:#9aa7bd;margin-top:6px}
+  </style>
+</head>
+<body>
+  <header>
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 5h16M4 12h16M4 19h16" stroke="#5cc8ff" stroke-width="2" stroke-linecap="round"/></svg>
+    <h1>UTS Grafika Komputer · Visual Garis (Gradien, DDA, Bresenham), Lingkaran & Ellipse (Midpoint)</h1>
+  </header>
+
+  <main>
+    <section class="panel left">
+      <h2>Pengaturan Gambar</h2>
+      <label>Algoritma</label>
+      <select id="algo">
+        <option value="line-grad">Garis – Formula Gradien</option>
+        <option value="line-dda">Garis – DDA</option>
+        <option value="line-bres">Garis – Bresenham</option>
+        <option value="circle-mid">Lingkaran – Midpoint</option>
+        <option value="ellipse-mid">Ellipse – Midpoint</option>
+      </select>
+
+      <div class="hint">Masukkan koordinat (dalam satuan piksel kanvas). Titik pusat = (cx, cy). Radius r untuk lingkaran. Untuk ellipse, masukkan jari-jari <em>rx</em> & <em>ry</em>.</div>
+
+      <div id="inputs-line">
+        <label>Titik Awal (x0, y0)</label>
+        <div class="row">
+          <input id="x0" type="number" value="50" />
+          <input id="y0" type="number" value="50" />
+        </div>
+        <label>Titik Akhir (x1, y1)</label>
+        <div class="row">
+          <input id="x1" type="number" value="300" />
+          <input id="y1" type="number" value="200" />
+        </div>
+      </div>
+
+      <div id="inputs-circle" style="display:none">
+        <label>Pusat (cx, cy)</label>
+        <div class="row">
+          <input id="cx" type="number" value="300" />
+          <input id="cy" type="number" value="200" />
+        </div>
+        <label>Radius (r)</label>
+        <input id="r" type="number" value="120" />
+      </div>
+
+      <div id="inputs-ellipse" style="display:none">
+        <label>Pusat (cx, cy)</label>
+        <div class="row">
+          <input id="ecx" type="number" value="300" />
+          <input id="ecy" type="number" value="200" />
+        </div>
+        <label>Jari-jari (rx, ry)</label>
+        <div class="row">
+          <input id="erx" type="number" value="180" />
+          <input id="ery" type="number" value="120" />
+        </div>
+      </div>
+
+      <label>Ukuran Kanvas</label>
+      <div class="row">
+        <input id="cw" type="number" value="900" />
+        <input id="ch" type="number" value="560" />
+      </div>
+
+      <div class="btns">
+        <button class="primary" id="drawBtn">Gambar</button>
+        <button id="clearBtn">Bersihkan</button>
+        <button id="gridToggle">Tampilkan Grid</button>
+        <button id="exportBtn">Download PNG</button>
+      </div>
+    </section>
+
+    <section class="panel canvasWrap">
+      <canvas id="cv" width="900" height="560"></canvas>
+    </section>
+  </main>
+
+  <footer>
+    Catatan: Implementasi algoritma klasik grafika komputer — garis (Gradien, DDA, Bresenham), lingkaran & ellipse (Midpoint). Setiap titik digambar ke piksel kanvas untuk memperlihatkan sifat rasterisasi.
+  </footer>
+
+  <script>
+    const cv = document.getElementById('cv');
+    const ctx = cv.getContext('2d');
+
+    function resizeCanvas(){
+      const w = parseInt(document.getElementById('cw').value||900,10);
+      const h = parseInt(document.getElementById('ch').value||560,10);
+      cv.width = Math.max(100, w);
+      cv.height = Math.max(100, h);
+      drawAxes();
+    }
+
+    function clearCanvas(){
+      ctx.fillStyle = '#0b1020';
+      ctx.fillRect(0,0,cv.width,cv.height);
+    }
+
+    function drawAxes(){
+      clearCanvas();
+      // garis tepi
+      ctx.strokeStyle = '#1e2a4a';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(0.5,0.5,cv.width-1,cv.height-1);
+    }
+
+    function toggleGrid(){
+      // gambar grid 20px
+      drawAxes();
+      ctx.strokeStyle = 'rgba(255,255,255,.08)';
+      for(let x=20;x<cv.width;x+=20){
+        ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,cv.height);ctx.stroke();
+      }
+      for(let y=20;y<cv.height;y+=20){
+        ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(cv.width,y);ctx.stroke();
+      }
+    }
+
+    function putPixel(x,y,color='#5cc8ff'){
+      // gambarkan satu piksel 1x1 diperbesar menjadi kotak 2x2 agar terlihat
+      ctx.fillStyle = color;
+      ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
+    }
+
+    // ===== GARIS – Formula Gradien =====
+    function lineGradient(x0,y0,x1,y1){
+      const dx = x1-x0, dy = y1-y0;
+      if (Math.abs(dx) >= Math.abs(dy)){
+        // iterasi x
+        if (x0 > x1){ [x0,y0,x1,y1] = [x1,y1,x0,y0]; }
+        const m = dy/dx; let y = y0;
+        for(let x=x0; x<=x1; x++){
+          putPixel(x, y);
+          y += m;
+        }
+      } else {
+        // iterasi y
+        if (y0 > y1){ [x0,y0,x1,y1] = [x1,y1,x0,y0]; }
+        const mInv = dx/dy; let x = x0;
+        for(let y=y0; y<=y1; y++){
+          putPixel(x, y);
+          x += mInv;
+        }
+      }
+    }
+
+    // ===== GARIS – DDA =====
+    function lineDDA(x0,y0,x1,y1){
+      const dx = x1-x0, dy = y1-y0;
+      const steps = Math.max(Math.abs(dx), Math.abs(dy));
+      const xInc = dx/steps, yInc = dy/steps;
+      let x=x0, y=y0;
+      for(let i=0;i<=steps;i++){
+        putPixel(x,y,'#8b5cf6');
+        x+=xInc; y+=yInc;
+      }
+    }
+
+    // ===== GARIS – Bresenham (integer) =====
+    function lineBresenham(x0,y0,x1,y1){
+      let steep = Math.abs(y1-y0) > Math.abs(x1-x0);
+      if (steep){ [x0,y0] = [y0,x0]; [x1,y1] = [y1,x1]; }
+      if (x0 > x1){ [x0,x1] = [x1,x0]; [y0,y1] = [y1,y0]; }
+      const dx = x1-x0; const dy = Math.abs(y1-y0);
+      let err = dx/2; let ystep = (y0<y1)?1:-1; let y=y0;
+      for(let x=x0;x<=x1;x++){
+        steep ? putPixel(y,x,'#00e0a4') : putPixel(x,y,'#00e0a4');
+        err -= dy; if (err < 0){ y += ystep; err += dx; }
+      }
+    }
+
+    // ===== LINGKARAN – Midpoint =====
+    function circleMidpoint(cx,cy,r){
+      let x=0, y=r; let d = 1 - r;
+      plotCircleOctants(cx,cy,x,y);
+      while (x<y){
+        x++;
+        if (d<0){ d += 2*x + 1; }
+        else { y--; d += 2*(x - y) + 1; }
+        plotCircleOctants(cx,cy,x,y);
+      }
+    }
+    function plotCircleOctants(cx,cy,x,y){
+      const c = '#ffd166';
+      putPixel(cx+x, cy+y, c); putPixel(cx-x, cy+y, c);
+      putPixel(cx+x, cy-y, c); putPixel(cx-x, cy-y, c);
+      putPixel(cx+y, cy+x, c); putPixel(cx-y, cy+x, c);
+      putPixel(cx+y, cy-x, c); putPixel(cx-y, cy-x, c);
+    }
+
+    // ===== ELLIPSE – Midpoint =====
+    function ellipseMidpoint(cx,cy,rx,ry){
+      let x=0, y=ry; let rx2=rx*rx, ry2=ry*ry;
+      let d1 = ry2 - rx2*ry + 0.25*rx2; let dx = 2*ry2*x; let dy = 2*rx2*y;
+      while (dx < dy){
+        plotEllipseQuadrants(cx,cy,x,y);
+        if (d1 < 0){ x++; dx += 2*ry2; d1 += dx + ry2; }
+        else { x++; y--; dx += 2*ry2; dy -= 2*rx2; d1 += dx - dy + ry2; }
+      }
+      let d2 = ry2*(x+0.5)*(x+0.5) + rx2*(y-1)*(y-1) - rx2*ry2;
+      while (y >= 0){
+        plotEllipseQuadrants(cx,cy,x,y);
+        if (d2 > 0){ y--; dy -= 2*rx2; d2 += rx2 - dy; }
+        else { y--; x++; dx += 2*ry2; dy -= 2*rx2; d2 += dx - dy + rx2; }
+      }
+    }
+    function plotEllipseQuadrants(cx,cy,x,y){
+      const c = '#ff7aa2';
+      putPixel(cx+x, cy+y, c); putPixel(cx-x, cy+y, c);
+      putPixel(cx+x, cy-y, c); putPixel(cx-x, cy-y, c);
+    }
+
+    // ===== UI logic =====
+    const algoSel = document.getElementById('algo');
+    const inputsLine = document.getElementById('inputs-line');
+    const inputsCircle = document.getElementById('inputs-circle');
+    const inputsEllipse = document.getElementById('inputs-ellipse');
+
+    function updateInputs(){
+      inputsLine.style.display = 'none';
+      inputsCircle.style.display = 'none';
+      inputsEllipse.style.display = 'none';
+      if (algoSel.value.startsWith('line')) inputsLine.style.display = 'block';
+      if (algoSel.value === 'circle-mid') inputsCircle.style.display = 'block';
+      if (algoSel.value === 'ellipse-mid') inputsEllipse.style.display = 'block';
+    }
+
+    document.getElementById('drawBtn').addEventListener('click', ()=>{
+      drawAxes();
+      const a = algoSel.value;
+      if (a==='line-grad' || a==='line-dda' || a==='line-bres'){
+        const x0 = parseFloat(document.getElementById('x0').value);
+        const y0 = parseFloat(document.getElementById('y0').value);
+        const x1 = parseFloat(document.getElementById('x1').value);
+        const y1 = parseFloat(document.getElementById('y1').value);
+        if (a==='line-grad') lineGradient(x0,y0,x1,y1);
+        if (a==='line-dda') lineDDA(x0,y0,x1,y1);
+        if (a==='line-bres') lineBresenham(x0,y0,x1,y1);
+      }
+      if (a==='circle-mid'){
+        const cx = parseFloat(document.getElementById('cx').value);
+        const cy = parseFloat(document.getElementById('cy').value);
+        const r  = parseFloat(document.getElementById('r').value);
+        circleMidpoint(cx,cy,r);
+      }
+      if (a==='ellipse-mid'){
+        const cx = parseFloat(document.getElementById('ecx').value);
+        const cy = parseFloat(document.getElementById('ecy').value);
+        const rx = parseFloat(document.getElementById('erx').value);
+        const ry = parseFloat(document.getElementById('ery').value);
+        ellipseMidpoint(cx,cy,rx,ry);
+      }
+    });
+
+    document.getElementById('clearBtn').addEventListener('click', drawAxes);
+    document.getElementById('gridToggle').addEventListener('click', toggleGrid);
+    document.getElementById('exportBtn').addEventListener('click', ()=>{
+      const link = document.createElement('a');
+      link.download = 'uts-grafika-output.png';
+      link.href = cv.toDataURL('image/png');
+      link.click();
+    });
+
+    algoSel.addEventListener('change', updateInputs);
+    document.getElementById('cw').addEventListener('change', resizeCanvas);
+    document.getElementById('ch').addEventListener('change', resizeCanvas);
+
+    // init
+    resizeCanvas();
+    updateInputs();
+  </script>
+</body>
+</html>
